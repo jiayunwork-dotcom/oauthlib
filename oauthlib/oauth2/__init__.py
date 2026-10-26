@@ -33,6 +33,7 @@ from .rfc6749.errors import (
     InsecureTransportError,
     InvalidClientError,
     InvalidClientIdError,
+    InvalidDPoPProofError,
     InvalidGrantError,
     InvalidRedirectURIError,
     InvalidRequestError,

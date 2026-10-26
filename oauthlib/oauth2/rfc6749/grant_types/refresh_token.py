@@ -66,6 +66,9 @@ class RefreshTokenGrant(GrantTypeBase):
             token = modifier(token, token_handler, request)
 
         self.request_validator.save_token(token, request)
+        # cnf binds the stored token to a DPoP key but is not part of the
+        # token response body.
+        token.pop('cnf', None)
 
         log.debug('Issuing new token to client id %r (%r), %r.',
                   request.client_id, request.client, token)

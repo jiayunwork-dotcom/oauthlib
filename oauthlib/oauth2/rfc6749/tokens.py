@@ -329,6 +329,17 @@ class BearerToken(TokenBase):
                 token['refresh_token'] = self.refresh_token_generator(request)
 
         token.update(request.extra_credentials or {})
+
+        # When the token request carried a valid DPoP proof (RFC 9449), the
+        # access token is sender-constrained to the proof's key. The cnf
+        # member is persisted through save_bearer_token but removed again by
+        # the grant handlers before the token response is serialized, since
+        # it is not a token response parameter.
+        dpop_jkt = getattr(request, 'dpop_jkt', None)
+        if dpop_jkt:
+            token['token_type'] = 'DPoP'
+            token['cnf'] = {'jkt': dpop_jkt}
+
         return OAuth2Token(token)
 
     def validate_request(self, request):

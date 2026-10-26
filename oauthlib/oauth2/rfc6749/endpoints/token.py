@@ -10,6 +10,7 @@ import logging
 from oauthlib.common import Request
 from oauthlib.oauth2.rfc6749 import utils
 
+from .. import errors
 from .base import BaseEndpoint, catch_errors_and_unavailability
 
 log = logging.getLogger(__name__)
@@ -60,11 +61,20 @@ class TokenEndpoint(BaseEndpoint):
 
     valid_request_methods = ('POST',)
 
-    def __init__(self, default_grant_type, default_token_type, grant_types):
+    def __init__(self, default_grant_type, default_token_type, grant_types,
+                 use_dpop=False):
         BaseEndpoint.__init__(self)
         self._grant_types = grant_types
         self._default_token_type = default_token_type
         self._default_grant_type = default_grant_type
+        self._use_dpop = use_dpop
+        self._dpop_proof_validator = None
+        if use_dpop:
+            from oauthlib.oauth2.rfc9449 import DPoPProofValidator  # noqa: PLC0415
+
+            request_validator = getattr(
+                default_token_type, 'request_validator', None)
+            self._dpop_proof_validator = DPoPProofValidator(request_validator)
 
     @property
     def grant_types(self):
@@ -107,12 +117,43 @@ class TokenEndpoint(BaseEndpoint):
         if claims:
             request.claims = claims
 
+        # DPoP (RFC 9449): a token request carrying a DPoP header must prove
+        # possession of the key the issued access token will be bound to.
+        # The check is done before any token is created or saved, for every
+        # grant type. Requests without a DPoP header keep issuing Bearer
+        # tokens.
+        if self._use_dpop and request.headers.get('DPoP') is not None:
+            dpop_error = self._validate_dpop_proof(request)
+            if dpop_error is not None:
+                return dpop_error
+
         grant_type_handler = self.grant_types.get(request.grant_type,
                                                   self.default_grant_type_handler)
         log.debug('Dispatching grant_type %s request to %r.',
                   request.grant_type, grant_type_handler)
         return grant_type_handler.create_token_response(
             request, self.default_token_type)
+
+    def _validate_dpop_proof(self, request):
+        """Validate the DPoP proof on a token request.
+
+        :return: ``None`` when the proof is valid (``request.dpop_jkt`` has
+            been set), otherwise a ready to return
+            ``(headers, body, status)`` tuple carrying the
+            ``invalid_dpop_proof`` error.
+        """
+        try:
+            self._dpop_proof_validator.validate_token_request(request)
+        except errors.InvalidDPoPProofError as e:
+            log.debug('Rejected token request with invalid DPoP proof, %r.', e)
+            response_headers = {
+                'Content-Type': 'application/json',
+                'Cache-Control': 'no-store',
+                'Pragma': 'no-cache',
+            }
+            response_headers.update(e.headers)
+            return response_headers, e.json, e.status_code
+        return None
 
     def validate_token_request(self, request):
         self._raise_on_bad_method(request)

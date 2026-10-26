@@ -14,6 +14,16 @@ from .base import BaseEndpoint, catch_errors_and_unavailability
 log = logging.getLogger(__name__)
 
 
+def _is_dpop_bound(saved_token):
+    """Return the bound ``jkt`` if *saved_token* is DPoP-bound, else None."""
+    if not isinstance(saved_token, dict):
+        return None
+    cnf = saved_token.get('cnf')
+    if not isinstance(cnf, dict):
+        return None
+    return cnf.get('jkt')
+
+
 class ResourceEndpoint(BaseEndpoint):
 
     """Authorizes access to protected resources.
@@ -41,10 +51,11 @@ class ResourceEndpoint(BaseEndpoint):
         access_token=sdf23409df   # Body
     """
 
-    def __init__(self, default_token, token_types):
+    def __init__(self, default_token, token_types, use_dpop=False):
         BaseEndpoint.__init__(self)
         self._tokens = token_types
         self._default_token = default_token
+        self._use_dpop = use_dpop
 
     @property
     def default_token(self):
@@ -69,7 +80,21 @@ class ResourceEndpoint(BaseEndpoint):
                                              self.default_token_type_handler)
         log.debug('Dispatching token_type %s request to %r.',
                   request.token_type, token_type_handler)
-        return token_type_handler.validate_request(request), request
+        valid = token_type_handler.validate_request(request)
+
+        # DPoP (RFC 9449): an access token bound to a key may only be used
+        # through the DPoP scheme with a valid proof. The DPoP token type
+        # handler performs that proof validation itself; here we additionally
+        # reject bound tokens presented as plain Bearer tokens, in the query
+        # string or in the request body. Unbound tokens keep working through
+        # those channels.
+        if (valid and self._use_dpop
+                and request.token_type != 'DPoP'
+                and _is_dpop_bound(getattr(request, 'token', None))):
+            log.debug('Rejecting DPoP-bound token presented without a proof.')
+            valid = False
+
+        return valid, request
 
     def find_token_type(self, request):
         """Token type identification.
@@ -81,4 +106,6 @@ class ResourceEndpoint(BaseEndpoint):
         """
         estimates = sorted(((t.estimate_type(request), n)
                             for n, t in self.tokens.items()), reverse=True)
-        return estimates[0][1] if estimates else None
+        if not estimates or estimates[0][0] == 0:
+            return self.default_token
+        return estimates[0][1]

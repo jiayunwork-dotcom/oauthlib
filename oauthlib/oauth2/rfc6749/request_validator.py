@@ -431,6 +431,29 @@ class RequestValidator:
         """
         raise NotImplementedError('Subclasses must implement this method.')
 
+    def validate_dpop_jti(self, jti, request, *args, **kwargs):
+        """Ensure the DPoP proof ``jti`` has not been seen before.
+
+        Called only after the DPoP proof JWT (RFC 9449) passed all other
+        checks, both at the token endpoint and at the resource endpoint. The
+        implementation must track the ``jti`` values of previously accepted
+        proofs (at least for the lifetime of the proof's ``iat`` acceptance
+        window) and return ``False`` when the same ``jti`` is presented again,
+        preventing a valid proof from being replayed.
+
+        :param jti: The unique ``jti`` claim of the DPoP proof JWT.
+        :param request: OAuthlib request.
+        :type request: oauthlib.common.Request
+        :rtype: True or False
+
+        Method is used when the server is configured with ``use_dpop=True``:
+            - Token Endpoint
+            - Resource Endpoint
+
+        .. _`RFC 9449`: https://www.rfc-editor.org/rfc/rfc9449.html#section-8
+        """
+        raise NotImplementedError('Subclasses must implement this method.')
+
     def validate_client_id(self, client_id, request, *args, **kwargs):
         """Ensure client_id belong to a valid and active client.
 

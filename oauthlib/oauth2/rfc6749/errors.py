@@ -360,6 +360,23 @@ class InvalidTokenError(OAuth2Error):
                    "or invalid for other reasons.")
 
 
+class InvalidDPoPProofError(OAuth2Error):
+    """
+    The DPoP proof sent with the request is invalid.
+
+    When the DPoP proof JWT is malformed, signed with an unsupported
+    algorithm, carries a non-public key, fails signature verification, is
+    missing one of the ``jti``, ``htm``, ``htu`` or ``iat`` claims (or they
+    do not match the request), is outside of the accepted time window, or
+    reuses a ``jti`` already seen by the server, the authorization server
+    responds with the HTTP 400 (Bad Request) status code.
+
+    https://www.rfc-editor.org/rfc/rfc9449.html#section-5
+    """
+    error = 'invalid_dpop_proof'
+    status_code = 400
+
+
 class InsufficientScopeError(OAuth2Error):
     """
     The request requires higher privileges than provided by the

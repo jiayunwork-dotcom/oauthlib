@@ -318,6 +318,9 @@ class AuthorizationCodeGrant(GrantTypeBase):
             token = modifier(token, token_handler, request)
 
         self.request_validator.save_token(token, request)
+        # cnf binds the stored token to a DPoP key but is not part of the
+        # token response body.
+        token.pop('cnf', None)
         self.request_validator.invalidate_authorization_code(
             request.client_id, request.code, request)
         headers.update(self._create_cors_headers(request))

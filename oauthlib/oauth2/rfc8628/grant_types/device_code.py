@@ -220,5 +220,8 @@ class DeviceCodeGrant(GrantTypeBase):
         token = token_handler.create_token(request, self.refresh_token)
 
         self.request_validator.save_token(token, request)
+        # cnf binds the stored token to a DPoP key but is not part of the
+        # token response body.
+        token.pop("cnf", None)
 
         return headers, json.dumps(token), 200

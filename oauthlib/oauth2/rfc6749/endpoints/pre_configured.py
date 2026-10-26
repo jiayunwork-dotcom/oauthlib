@@ -22,6 +22,14 @@ from .token import TokenEndpoint
 from oauthlib.oauth2.rfc8628.grant_types import DeviceCodeGrant
 
 
+def _dpop_resource_token_types(request_validator, bearer):
+    """Token types registered on the resource endpoint with DPoP enabled."""
+    from oauthlib.oauth2.rfc9449 import DPoPToken  # noqa: PLC0415
+
+    dpop_token = DPoPToken(request_validator)
+    return {"Bearer": bearer, "DPoP": dpop_token}, dpop_token
+
+
 class Server(
     AuthorizationEndpoint, IntrospectEndpoint, TokenEndpoint, ResourceEndpoint, RevocationEndpoint
 ):
@@ -36,6 +44,7 @@ class Server(
         token_expires_in=None,
         token_generator=None,
         refresh_token_generator=None,
+        use_dpop=False,
         *args,
         **kwargs,
     ):
@@ -49,6 +58,9 @@ class Server(
         :param token_generator: A function to generate a token from a request.
         :param refresh_token_generator: A function to generate a token from a
                                         request for the refresh token.
+        :param use_dpop: Enable DPoP (RFC 9449) sender-constrained token
+                         support on the token and resource endpoints.
+                         Requires PyJWT and cryptography.
         :param kwargs: Extra parameters to pass to authorization-,
                        token-, resource-, and revocation-endpoint constructors.
         """
@@ -62,6 +74,12 @@ class Server(
         self.bearer = BearerToken(
             request_validator, token_generator, token_expires_in, refresh_token_generator
         )
+        self.dpop = None
+        resource_token_types = {"Bearer": self.bearer}
+        if use_dpop:
+            resource_token_types, self.dpop = _dpop_resource_token_types(
+                request_validator, self.bearer
+            )
 
         AuthorizationEndpoint.__init__(
             self,
@@ -85,9 +103,13 @@ class Server(
                 "urn:ietf:params:oauth:grant-type:device_code": self.device_code_grant,
             },
             default_token_type=self.bearer,
+            use_dpop=use_dpop,
         )
         ResourceEndpoint.__init__(
-            self, default_token="Bearer", token_types={"Bearer": self.bearer}
+            self,
+            default_token="Bearer",
+            token_types=resource_token_types,
+            use_dpop=use_dpop,
         )
         RevocationEndpoint.__init__(self, request_validator)
         IntrospectEndpoint.__init__(self, request_validator)
@@ -104,6 +126,7 @@ class WebApplicationServer(
         token_generator=None,
         token_expires_in=None,
         refresh_token_generator=None,
+        use_dpop=False,
         **kwargs,
     ):
         """Construct a new web application server.
@@ -116,6 +139,9 @@ class WebApplicationServer(
         :param token_generator: A function to generate a token from a request.
         :param refresh_token_generator: A function to generate a token from a
                                         request for the refresh token.
+        :param use_dpop: Enable DPoP (RFC 9449) sender-constrained token
+                         support on the token and resource endpoints.
+                         Requires PyJWT and cryptography.
         :param kwargs: Extra parameters to pass to authorization-,
                        token-, resource-, and revocation-endpoint constructors.
         """
@@ -124,6 +150,12 @@ class WebApplicationServer(
         self.bearer = BearerToken(
             request_validator, token_generator, token_expires_in, refresh_token_generator
         )
+        self.dpop = None
+        resource_token_types = {"Bearer": self.bearer}
+        if use_dpop:
+            resource_token_types, self.dpop = _dpop_resource_token_types(
+                request_validator, self.bearer
+            )
         AuthorizationEndpoint.__init__(
             self,
             default_response_type="code",
@@ -138,9 +170,13 @@ class WebApplicationServer(
                 "refresh_token": self.refresh_grant,
             },
             default_token_type=self.bearer,
+            use_dpop=use_dpop,
         )
         ResourceEndpoint.__init__(
-            self, default_token="Bearer", token_types={"Bearer": self.bearer}
+            self,
+            default_token="Bearer",
+            token_types=resource_token_types,
+            use_dpop=use_dpop,
         )
         RevocationEndpoint.__init__(self, request_validator)
         IntrospectEndpoint.__init__(self, request_validator)
@@ -204,6 +240,7 @@ class LegacyApplicationServer(
         token_generator=None,
         token_expires_in=None,
         refresh_token_generator=None,
+        use_dpop=False,
         **kwargs,
     ):
         """Construct a resource owner password credentials grant server.
@@ -216,6 +253,9 @@ class LegacyApplicationServer(
         :param token_generator: A function to generate a token from a request.
         :param refresh_token_generator: A function to generate a token from a
                                         request for the refresh token.
+        :param use_dpop: Enable DPoP (RFC 9449) sender-constrained token
+                         support on the token and resource endpoints.
+                         Requires PyJWT and cryptography.
         :param kwargs: Extra parameters to pass to authorization-,
                        token-, resource-, and revocation-endpoint constructors.
         """
@@ -224,6 +264,12 @@ class LegacyApplicationServer(
         self.bearer = BearerToken(
             request_validator, token_generator, token_expires_in, refresh_token_generator
         )
+        self.dpop = None
+        resource_token_types = {"Bearer": self.bearer}
+        if use_dpop:
+            resource_token_types, self.dpop = _dpop_resource_token_types(
+                request_validator, self.bearer
+            )
         TokenEndpoint.__init__(
             self,
             default_grant_type="password",
@@ -232,9 +278,13 @@ class LegacyApplicationServer(
                 "refresh_token": self.refresh_grant,
             },
             default_token_type=self.bearer,
+            use_dpop=use_dpop,
         )
         ResourceEndpoint.__init__(
-            self, default_token="Bearer", token_types={"Bearer": self.bearer}
+            self,
+            default_token="Bearer",
+            token_types=resource_token_types,
+            use_dpop=use_dpop,
         )
         RevocationEndpoint.__init__(self, request_validator)
         IntrospectEndpoint.__init__(self, request_validator)
@@ -251,6 +301,7 @@ class BackendApplicationServer(
         token_generator=None,
         token_expires_in=None,
         refresh_token_generator=None,
+        use_dpop=False,
         **kwargs,
     ):
         """Construct a client credentials grant server.
@@ -263,6 +314,9 @@ class BackendApplicationServer(
         :param token_generator: A function to generate a token from a request.
         :param refresh_token_generator: A function to generate a token from a
                                         request for the refresh token.
+        :param use_dpop: Enable DPoP (RFC 9449) sender-constrained token
+                         support on the token and resource endpoints.
+                         Requires PyJWT and cryptography.
         :param kwargs: Extra parameters to pass to authorization-,
                        token-, resource-, and revocation-endpoint constructors.
         """
@@ -270,14 +324,24 @@ class BackendApplicationServer(
         self.bearer = BearerToken(
             request_validator, token_generator, token_expires_in, refresh_token_generator
         )
+        self.dpop = None
+        resource_token_types = {"Bearer": self.bearer}
+        if use_dpop:
+            resource_token_types, self.dpop = _dpop_resource_token_types(
+                request_validator, self.bearer
+            )
         TokenEndpoint.__init__(
             self,
             default_grant_type="client_credentials",
             grant_types={"client_credentials": self.credentials_grant},
             default_token_type=self.bearer,
+            use_dpop=use_dpop,
         )
         ResourceEndpoint.__init__(
-            self, default_token="Bearer", token_types={"Bearer": self.bearer}
+            self,
+            default_token="Bearer",
+            token_types=resource_token_types,
+            use_dpop=use_dpop,
         )
         RevocationEndpoint.__init__(
             self, request_validator, supported_token_types=["access_token"]
