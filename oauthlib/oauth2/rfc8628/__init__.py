@@ -11,6 +11,7 @@ from oauthlib.oauth2.rfc8628.errors import (
     AuthorizationPendingError,
     ExpiredTokenError,
 )
+from oauthlib.oauth2.rfc8628.poll_store import DevicePollStore
 import logging
 
 log = logging.getLogger(__name__)

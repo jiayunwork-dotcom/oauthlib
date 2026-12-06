@@ -41,6 +41,7 @@ class DeviceAuthorizationEndpoint(BaseEndpoint):
         interval=None,
         verification_uri_complete=None,
         user_code_generator: Callable[[None], str] = None,
+        poll_store=None,
     ):
         """
         :param request_validator: An instance of RequestValidator.
@@ -50,6 +51,10 @@ class DeviceAuthorizationEndpoint(BaseEndpoint):
         :param interval: an option number that represents the number of seconds between each poll requests
         :param verification_uri_complete: a string of a function that can be called with `user_data` as parameter
         :param user_code_generator: a callable that returns a configurable user code
+        :param poll_store: an optional
+            :class:`~oauthlib.oauth2.rfc8628.DevicePollStore` used to remember
+            issued device codes and enforce polling intervals.  When given,
+            ``interval`` must be ``None`` or a non-negative integer.
         """
         self.request_validator = request_validator
         self._expires_in = expires_in
@@ -57,8 +62,31 @@ class DeviceAuthorizationEndpoint(BaseEndpoint):
         self._verification_uri = verification_uri
         self._verification_uri_complete = verification_uri_complete
         self.user_code_generator = user_code_generator
+        self.poll_store = poll_store
+
+        if poll_store is not None:
+            self._validate_interval_for_poll_store()
 
         BaseEndpoint.__init__(self)
+
+    def _validate_interval_for_poll_store(self):
+        interval = self._interval
+        if interval is None:
+            return
+        if isinstance(interval, bool) or not isinstance(interval, int):
+            raise ValueError("interval must be None or a non-negative integer")
+        if interval < 0:
+            raise ValueError("interval must be None or a non-negative integer")
+
+    @property
+    def poll_interval(self):
+        """The ``interval`` announced when a poll store is in use.
+
+        The announced value is at least two seconds; an unset configuration
+        counts as five seconds.
+        """
+        configured = 5 if self._interval is None else self._interval
+        return max(2, configured)
 
     @property
     def interval(self):
@@ -215,15 +243,28 @@ class DeviceAuthorizationEndpoint(BaseEndpoint):
 
         headers = {}
         user_code = self.user_code_generator() if self.user_code_generator else generate_token()
+        device_code = generate_token()
         data = {
             "verification_uri": self.verification_uri,
             "expires_in": self.expires_in,
             "user_code": user_code,
-            "device_code": generate_token(),
+            "device_code": device_code,
         }
-        if self.interval is not None:
-            data["interval"] = self.interval
 
+        if self.poll_store is not None:
+            client_id = getattr(request.client, "client_id", None)
+            if not client_id:
+                client_id = request.client_id
+            interval = self.poll_interval
+            self.poll_store.issue(
+                device_code,
+                client_id=client_id,
+                interval=interval,
+                expires_in=self.expires_in,
+            )
+            data["interval"] = interval
+        elif self.interval is not None:
+            data["interval"] = self.interval
 
         verification_uri_complete = self.verification_uri_complete(user_code)
         if verification_uri_complete:

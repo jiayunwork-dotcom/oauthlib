@@ -16,6 +16,7 @@ class DeviceApplicationServer(DeviceAuthorizationEndpoint):
         interval: int = 5,
         verification_uri_complete: Optional[str] = None,  # noqa: FA100
         user_code_generator: Callable[[None], str] = None,
+        poll_store=None,
         **kwargs,
     ):
         """Construct a new web application server.
@@ -25,6 +26,9 @@ class DeviceApplicationServer(DeviceAuthorizationEndpoint):
         :param interval: How long the device needs to wait before polling the server
         :param verification_uri: the verification_uri to be send back.
         :param user_code_generator: a callable that allows the user code to be configured.
+        :param poll_store: an optional
+            :class:`~oauthlib.oauth2.rfc8628.DevicePollStore` shared with the
+            token endpoint's :class:`DeviceCodeGrant`.
         """
         DeviceAuthorizationEndpoint.__init__(
             self,
@@ -33,4 +37,5 @@ class DeviceApplicationServer(DeviceAuthorizationEndpoint):
             verification_uri=verification_uri,
             user_code_generator=user_code_generator,
             verification_uri_complete=verification_uri_complete,
+            poll_store=poll_store,
         )

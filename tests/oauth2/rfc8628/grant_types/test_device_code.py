@@ -20,8 +20,8 @@ def create_request(body: str = "") -> common.Request:
     return request
 
 
-def create_device_code_grant(mock_validator: mock.MagicMock) -> DeviceCodeGrant:
-    return DeviceCodeGrant(request_validator=mock_validator)
+def create_device_code_grant(mock_validator: mock.MagicMock, poll_store=None) -> DeviceCodeGrant:
+    return DeviceCodeGrant(request_validator=mock_validator, poll_store=poll_store)
 
 
 def test_custom_auth_validators_unsupported():

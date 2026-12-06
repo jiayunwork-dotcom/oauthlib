@@ -60,5 +60,61 @@ the device authorization endpoint.
     }
 
 
+Shared polling state
+--------------------
+
+Multiple devices (or multiple server processes) may share the same OAuth
+client.  To make polling intervals survive between processes and restarts,
+pass a :class:`~oauthlib.oauth2.rfc8628.DevicePollStore` backed by a local
+file to both :class:`~oauthlib.oauth2.DeviceAuthorizationEndpoint` and the
+:class:`~oauthlib.oauth2.DeviceCodeGrant` that handles token requests:
+
+.. code-block:: python
+
+    import time
+
+    from oauthlib.oauth2 import DeviceAuthorizationEndpoint, DeviceCodeGrant
+    from oauthlib.oauth2.rfc8628 import DevicePollStore
+
+    poll_store = DevicePollStore(
+        "/var/lib/oauth/device-polls.json",
+        clock=lambda: int(time.time()),
+    )
+
+    endpoint = DeviceAuthorizationEndpoint(
+        request_validator=your_validator,
+        verification_uri="https://example.com/device",
+        interval=5,
+        poll_store=poll_store,
+    )
+
+    grant = DeviceCodeGrant(your_validator, poll_store=poll_store)
+
+    # Device authorization request (the returned interval is at least 2,
+    # and defaults to 5 when no interval was configured).
+    headers, data, status = endpoint.create_device_authorization_response(request)
+
+    # Polling request from the device.
+    headers, body, status = grant.create_token_response(request, bearer)
+
+When a poll store is used:
+
+* The issued ``device_code`` is bound to the client id that the request
+  validator wrote to ``request.client.client_id``.
+* The announced ``interval`` is the larger of two seconds and the configured
+  value (``None`` counts as five seconds).
+* A device code expires ``expires_in`` seconds after issuance.
+* A poll that is too early, unknown, owned by another client, or expired is
+  answered with ``slow_down``, ``invalid_grant`` or ``expired_token``.  Such
+  rejections do not change any waiting period and do not call the
+  ``post_token`` validators.
+* A successful release counts towards both the per-code interval and the
+  two second per-client interval, even when a ``post_token`` validator later
+  reports ``authorization_pending``.
+
+Passing ``poll_store=None`` preserves the previous, stateless behaviour.
+
+.. autoclass:: oauthlib.oauth2.rfc8628.DevicePollStore
+
 .. autoclass:: oauthlib.oauth2.DeviceAuthorizationEndpoint
     :members:

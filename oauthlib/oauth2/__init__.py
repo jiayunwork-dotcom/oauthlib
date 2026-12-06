@@ -68,3 +68,4 @@ from .rfc6749.utils import is_secure_transport
 from .rfc8628.clients import DeviceClient
 from oauthlib.oauth2.rfc8628.endpoints import DeviceAuthorizationEndpoint, DeviceApplicationServer
 from oauthlib.oauth2.rfc8628.grant_types import DeviceCodeGrant
+from oauthlib.oauth2.rfc8628.poll_store import DevicePollStore
