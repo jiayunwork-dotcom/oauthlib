@@ -12,5 +12,6 @@ from .endpoints.base import BaseEndpoint, catch_errors_and_unavailability
 from .errors import (
     FatalClientError, OAuth2Error, ServerError, TemporarilyUnavailableError,
 )
+from .flow_store import AuthorizationFlowStore
 
 log = logging.getLogger(__name__)

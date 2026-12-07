@@ -14,6 +14,7 @@ from .rfc6749.clients import (
     ServiceApplicationClient,
     WebApplicationClient,
 )
+from .rfc6749.flow_store import AuthorizationFlowStore
 from .rfc6749.endpoints import (
     AuthorizationEndpoint,
     BackendApplicationServer,

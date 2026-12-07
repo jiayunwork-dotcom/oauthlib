@@ -8,6 +8,7 @@ for consuming OAuth 2.0 RFC6749.
 """
 from .backend_application import BackendApplicationClient
 from .base import AUTH_HEADER, BODY, URI_QUERY, Client
+from ..flow_store import AuthorizationFlowStore
 from .legacy_application import LegacyApplicationClient
 from .mobile_application import MobileApplicationClient
 from .service_application import ServiceApplicationClient
